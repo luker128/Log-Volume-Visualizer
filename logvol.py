@@ -16,35 +16,58 @@ import argparse
 
 class TimestampFormat:
 
-    def __init__(self, start, end, timeFormat):
+    def __init__(self, start, end, timeFormat, field=None, separator=" "):
         self.start = start
         self.end = end
         self.timeFormat = timeFormat
+        self.field = field
+        self.separator = separator
 
     def extractTimestamp(self, line):
+        if self.field is not None:
+            return line.split(self.separator, maxsplit=self.field)[-2]
         return line[self.start:self.end]
 
     def parseTimestamp(self, timestamp):
         try:
-            return datetime.datetime.strptime(timestamp, self.timeFormat)
+            if self.timeFormat == "UNIX":
+                return datetime.datetime.fromtimestamp(float(timestamp))
+            elif self.timeFormat == "USEC":
+                return datetime.datetime.fromtimestamp(int(timestamp)/1000000)
+            else:
+                return datetime.datetime.strptime(timestamp, self.timeFormat)
         except ValueError:
             return None
 
-    def buildTimestamp(self, timeValue):
-        return timeValue.strftime(self.timeFormat)
-
-    def detect(line, override):
+    def detect(line, override, rangeOverride, timestampFieldOverride):
         formats = [
             "%Y-%m-%d %H:%M:%S",
             "%m-%d %H:%M:%S"
         ]
         if override is not None:
             formats = [override]
+        start = rangeOverride[0] if rangeOverride is not None else 0
+        stop = rangeOverride[1] if rangeOverride is not None else len(line)
+        if timestampFieldOverride is not None:
+            field, separator = timestampFieldOverride
+        else:
+            field, separator = None, None
         for timeFormat in formats:
-            regex = datetime.datetime(1111,11,11,11,11,11,111111).strftime(timeFormat).replace("1", r"\d")
-            m = re.search(regex, line)
+            if timeFormat == "UNIX":
+                regex = "[0-9]+(\.[0-9]+)?";
+            elif timeFormat == "USEC":
+                regex = "[0-9]+"
+            else:
+                regex = datetime.datetime(1111,11,11,11,11,11,111111).strftime(timeFormat).replace("1", r"\d")
+            if field is not None:
+                # TODO: reuse extractTimestamp here
+                substring = line.split(separator, maxsplit=field)[-2]
+            else:
+                substring = line[start:stop]
+            print("Checking for timestamp with regex '{}' in '{}'".format(regex, substring))
+            m = re.search(regex, substring)
             if m is not None:
-                tf = TimestampFormat(m.start(), m.end(), timeFormat)
+                tf = TimestampFormat(start + m.start(), start + m.end(), timeFormat, field, separator)
                 return tf
         return None
 
@@ -70,8 +93,8 @@ class LogAnalyzer:
         for dataSeries, countSeries in zip(data, count):
             dataSeries.append(countSeries)
 
-    def analyzeLog(self, filename, timestampFormatOverride):
-        data = [[]] * len(self.dataSeriesLabels)
+    def analyzeLog(self, filename, resolution, timestampFormatOverride, timestampRangeOverride, timestampFieldOverride):
+        data = [[] for i in range(len(self.dataSeriesLabels))]
         labels = []
         filePositions = []
         count = [0] * len(self.dataSeriesLabels)
@@ -89,33 +112,35 @@ class LogAnalyzer:
                     break
                 lines += 1
                 if timestampFormat is None:
-                    timestampFormat = TimestampFormat.detect(line, timestampFormatOverride)
+                    timestampFormat = TimestampFormat.detect(line, timestampFormatOverride, timestampRangeOverride, timestampFieldOverride)
                     if timestampFormat is None:
                         print("Unrecognized timestamp format")
                         print("Please rerun providing timestamp format with '-f'")
                         return None
                     lastTimestamp = timestampFormat.extractTimestamp(line)
                     lastTimeValue = timestampFormat.parseTimestamp(lastTimestamp)
-                    print("Detected timestamp '{}' with format '{}'".format(line[timestampFormat.start:timestampFormat.end], timestampFormat.timeFormat))
-                timestamp = line[timestampFormat.start:timestampFormat.end]
+                    print("Detected timestamp '{}' with format '{}'".format(lastTimestamp, timestampFormat.timeFormat))
+                timestamp = timestampFormat.extractTimestamp(line)
                 if timestamp != lastTimestamp:
                     timeValue = timestampFormat.parseTimestamp(timestamp)
                     if timeValue is not None:
-                        self.appendData(data, count)
-                        labels.append(lastTimeValue)
-                        filePositions.append( (filename, lines, startFilePosition, filePositionBeforeReadLine) )
-                        count = [0] * len(self.dataSeriesLabels)
-                        timeDelta = (timeValue - lastTimeValue).total_seconds()
-                        if timeDelta > 1.5:
-                            samplesToInsert = int(timeDelta) - 1
-                            for i in range(samplesToInsert):
-                                self.appendData(data, [0] * len(self.dataSeriesLabels))
-                                intermediateTimeValue = lastTimeValue + datetime.timedelta(seconds = i+1)
-                                labels.append(intermediateTimeValue)
-                                filePositions.append( (filename, lines, startFilePosition, filePositionBeforeReadLine) )
-                        lastTimeValue = timeValue
-                        lastTimestamp = timestamp
-                        startFilePosition = filePositionBeforeReadLine
+                        timeDelta = (timeValue - lastTimeValue).total_seconds() / resolution
+                        # print("{} * {} seconds".format(timeDelta, resolution))
+                        if timeDelta >= 1:
+                            self.appendData(data, count)
+                            labels.append(lastTimeValue)
+                            filePositions.append( (filename, lines, startFilePosition, filePositionBeforeReadLine) )
+                            count = [0] * len(self.dataSeriesLabels)
+                            if timeDelta >= 2:
+                                samplesToInsert = int(timeDelta) - 1
+                                for i in range(samplesToInsert):
+                                    self.appendData(data, [0] * len(self.dataSeriesLabels))
+                                    intermediateTimeValue = lastTimeValue + datetime.timedelta(seconds = (i+1) * resolution)
+                                    labels.append(intermediateTimeValue)
+                                    filePositions.append( (filename, lines, startFilePosition, filePositionBeforeReadLine) )
+                            lastTimeValue = timeValue
+                            lastTimestamp = timestamp
+                            startFilePosition = filePositionBeforeReadLine
                     else:
                         print("timestamp not found in line", line)
                         # timestamp not found, skipping this line
@@ -588,6 +613,10 @@ def main():
     parser = argparse.ArgumentParser(description="Draw a graph of amount of logs in time")
     parser.add_argument("filename", default=None, nargs='?')
     parser.add_argument("-f", "--timestamp-format", help="see 'man date' for format description")
+    parser.add_argument("--timestamp-bytes", metavar="START_BYTE,STOP_BYTE", help="range of bytes to look for timestamp in.")
+    parser.add_argument("--timestamp-field")
+    parser.add_argument("--timestamp-separator", default=" ")
+    parser.add_argument("-r", "--resolution", help="size of a sample in seconds", type=float, default=1.0)
     parser.add_argument("-k", "--keyword", action="append", default=[])
     parser.add_argument("-e", "--regex", action="append", default=[])
     parser.add_argument("-o", "--data-output")
@@ -601,7 +630,15 @@ def main():
             analyzer.addKeyword(keyword)
         for regex in args.regex:
             analyzer.addRegex(regex)
-        data = analyzer.analyzeLog(args.filename, args.timestamp_format)
+        if args.timestamp_bytes is not None:
+            timestamp_range = [int(s) for s in args.timestamp_bytes.split(",")]
+        else:
+            timestamp_range = None
+        if args.timestamp_field is not None:
+            timestamp_field = int(args.timestamp_field), args.timestamp_separator
+        else:
+            timestamp_field = None
+        data = analyzer.analyzeLog(args.filename, args.resolution, args.timestamp_format, timestamp_range, timestamp_field)
         if data is None:
             return
     else:
