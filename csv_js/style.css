@@ -1,0 +1,52 @@
+body {
+    background: #111217;
+    color: rgb(204, 204, 220);
+}
+
+#chart-canvas {
+    border: 1px solid black;
+    background: rgb(24, 27, 31);
+}
+
+
+#chart-container {
+    display: none;
+}
+
+#chart-canvas-container {
+    display: inline-block;
+}
+
+#chart-legend {
+    display: inline-block;
+    vertical-align: center;
+    border: 1px solid black;
+    margin: 10px;
+    padding: 5px;
+}
+
+#chart-details {
+    display: block;
+}
+
+.chart-legend-entry {
+}
+
+.chart-legend-entry-name {
+    display: inline-block;
+    vertical-align: center;
+}
+
+.chart-legend-entry-sample {
+    display: inline-block;
+    vertical-align: center;
+}
+
+.dataseries-config-tab.active {
+    color: red;
+}
+
+.dataseries-config-tab.inactive {
+    color: silver;
+}
+

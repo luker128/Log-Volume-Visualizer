@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name='viewport' content='width=device-width, initial-scale=1'>
+        <title> Chart plotter </title>
+        <link rel="icon" href="data:;base64,=">
+        <link href="style.css" rel="stylesheet" />
+        <script type="text/javascript" src="script.js"></script>
+        <script type="text/javascript"> /* embeddedFile = "Hello, World2!"; */ </script>
+    </head>
+    <body onload="onLoad()">
+        <input type="file" id="file-input" />
+        <div id="chart-container">
+            <div id="chart-canvas-container">
+                <canvas id='chart-canvas' width=1000 height=600> </canvas>
+            </div>
+            <div id="chart-legend"></div>
+            <div id="chart-details"></div>
+            <div id="dataseries-config-window">
+                <div id="dataseries-config-tabs">
+                </div>
+                <div id="dataseries-config-content">
+                    <label>Scale</label>
+                    <input id="dataseries-config-scale" type="range" min="0" max="10" step="0.1" value="1">
+                    <label>Offset</label>
+                    <input id="dataseries-config-offset" type="range" min="-100" max="100" step="1" value="0">
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

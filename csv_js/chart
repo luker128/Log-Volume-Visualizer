@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -x
+
+BROWSER=firefox
+#BROWSER_FLAGS="-new-window"
+
+SCRIPT=$(readlink -f $0)
+SCRIPT_PATH=$(dirname $SCRIPT)
+
+files_to_cleanup=""
+trap 'rm -f $files_to_cleanup' EXIT
+
+for i in "$@"; do
+  case $i in
+    -h|--help)
+        echo "I can't help you"
+        exit 0
+    ;;
+    --uniq-c)
+        preproc_uniq_c=1
+    ;;
+    *)
+        input_file=$i
+    ;;
+  esac
+done
+
+if [[ -z "$input_file" ]]; then
+    echo "Using standard input"
+    tmp_in=$(mktemp -p $HOME/tmp) || exit 1
+    files_to_cleanup+=" $tmp_in"
+#    trap 'rm -f "$tmp_in"' EXIT
+    cat > "$tmp_in"
+    input_file="$tmp_in"
+else
+    echo "Using file '$input_file'"
+fi
+
+if [[ ! -z "$preproc_uniq_c" ]]; then
+    echo "sam se preproc"
+    preproc_file=$(mktemp -p $HOME/tmp) || exit 1
+    $SCRIPT_PATH/preproc_uniqc $input_file > $preproc_file
+    files_to_cleanup+=" $preproc_file"
+#    trap 'rm -f "$preproc_file"' EXIT
+    input_file=$preproc_file
+fi
+
+tmp_out=$(mktemp -p $HOME/tmp tmp.chart.XXXX.html) || exit 1
+files_to_cleanup+=" $tmp_out"
+#trap 'rm -f "$tmp_out"' EXIT
+
+$SCRIPT_PATH/build_chart.py "$input_file" > $tmp_out
+echo "starting $BROWSER"
+$BROWSER $BROWSER_FLAGS $tmp_out 2>&1 > /dev/null
+echo "waiting couple of seconds before removing temp files"
+sleep 2
