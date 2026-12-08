@@ -10,21 +10,64 @@
         <script type="text/javascript"> /* embeddedFile = "Hello, World2!"; */ </script>
     </head>
     <body onload="onLoad()">
-        <input type="file" id="file-input" />
-        <div id="chart-container">
-            <div id="chart-canvas-container">
-                <canvas id='chart-canvas' width=1000 height=600> </canvas>
-            </div>
-            <div id="chart-legend"></div>
-            <div id="chart-details"></div>
-            <div id="dataseries-config-window">
-                <div id="dataseries-config-tabs">
+        <div id="container">
+            <input type="file" id="file-input" />
+            <div id="chart-container">
+                <div id="chart-top">
+                    <div id="chart-top-left">
+                        <div id="chart-canvas-container">
+                            <canvas id='chart-canvas'> </canvas>
+                        </div>
+                    </div>
+                    <div id="chart-top-right">
+                        <div id="chart-legend"></div>
+                    </div>
                 </div>
-                <div id="dataseries-config-content">
-                    <label>Scale</label>
-                    <input id="dataseries-config-scale" type="range" min="0" max="10" step="0.1" value="1">
-                    <label>Offset</label>
-                    <input id="dataseries-config-offset" type="range" min="-100" max="100" step="1" value="0">
+                <div id="chart-bottom">
+                    <div id="chart-bottom-left">
+                        <div id="chart-details"></div>
+                        <div id="chart-ranges-details">
+                            <table>
+                                <tr>
+                                    <td></td>
+                                    <td>File</td>
+                                    <td>Window</td>
+                                    <td>Selection</td>
+                                </tr>
+                                <tr>
+                                    <td>Start</td>
+                                    <td id="chart-ranges-details-file-start">-</td>
+                                    <td id="chart-ranges-details-window-start">-</td>
+                                    <td id="chart-ranges-details-selection-start">-</td>
+                                </tr>
+                                <tr>
+                                    <td>Stop</td>
+                                    <td id="chart-ranges-details-file-stop">-</td>
+                                    <td id="chart-ranges-details-window-stop">-</td>
+                                    <td id="chart-ranges-details-selection-stop">-</td>
+                                </tr>
+                                <tr>
+                                    <td>Duration</td>
+                                    <td id="chart-ranges-details-file-duration">-</td>
+                                    <td id="chart-ranges-details-window-duration">-</td>
+                                    <td id="chart-ranges-details-selection-duration">-</td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div id="dataseries-config-window">
+                            <div id="dataseries-config-tabs">
+                            </div>
+                            <div id="dataseries-config-content">
+                                <label>Scale</label>
+                                <input id="dataseries-config-scale" type="range" min="0" max="10" step="0.1" value="1">
+                                <label>Offset</label>
+                                <input id="dataseries-config-offset" type="range" min="-100" max="100" step="1" value="0">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="chart-bottom-right">
+                        blabla
+                    </div>
                 </div>
             </div>
         </div>

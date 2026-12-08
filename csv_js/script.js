@@ -57,6 +57,7 @@ class Chart
         this.selection = new Range(0, 0);
 
         this.labels = [];
+        this.labelsRaw = [];
         this.valueMax = 0;
         this.numRows = 0;
         const rows = csv.split("\n");
@@ -94,7 +95,7 @@ class Chart
                     if (value > this.valueMax) {
                         this.valueMax = value;
                     }
-                    this.dataseries[dataseriesIndex].values.push(value);
+                    this.dataseries[dataseriesIndex-firstColumn].values.push(value);
                 }
                 var label = fields[0];
                 if (!isNaN(label)) {
@@ -105,6 +106,7 @@ class Chart
                     var formattedTime = hours + ':' + minutes.substr(-2) + ':' + seconds.substr(-2);
                     label = formattedTime;
                 }
+                this.labelsRaw.push(fields[0]);
                 this.labels.push(label);
                 this.numRows++;
             }
@@ -167,7 +169,14 @@ class Chart
         }
 
         details.appendChild(table);
-        //
+
+        /*
+        const ranges_table = document.createElement("table");
+        var ranges_table_row = document.createElement("tr");
+        ranges_table.appendChild(ranges_table_row);
+        details.appendChild(ranges_table);
+        */
+
         // populate dataseries-config
         const dataseriesConfigTabs = document.getElementById("dataseries-config-tabs");
         for (const dataseries of this.dataseries) {
@@ -184,11 +193,33 @@ class Chart
     updateSizes()
     {
         this.canvas = document.getElementById("chart-canvas");
-        this.chartHeight = this.canvas.height;
-        this.chartWidth = this.canvas.width;
+        this.chartHeight = this.canvas.clientHeight;
+        this.chartWidth = this.canvas.clientWidth;
+        this.canvas.width = this.chartWidth;
+        this.canvas.height = this.chartHeight;
         this.ctx = this.canvas.getContext("2d");
         this.bar_w = this.chartWidth / (this.visibleRange.length()-1);
         this.y_scale = (this.chartHeight-10) / this.valueMax;
+    }
+
+    getDuration(a, b)
+    {
+        var seconds = b - a;
+        var minutes = Math.floor(seconds / 60);
+        var result = "";
+        if (minutes > 0) {
+            var hours = Math.floor(minutes / 60);
+            if (hours > 0) {
+                result += " " + hours + "h ";
+                minutes -= hours * 60;
+                seconds -= hours * 60 * 60;
+            }
+            result += " " + minutes + "m ";
+            seconds -= minutes * 60;
+        }
+        seconds = Math.round(seconds * 1000) / 1000;
+        result += " " + seconds + "s"
+        return result;
     }
 
     pixelToRow(x)
@@ -284,6 +315,18 @@ class Chart
             }
             const detailsLabel = document.getElementById("chart-details-label");
             detailsLabel.innerText = this.labels[rowIndex];
+
+            document.getElementById("chart-ranges-details-file-start").innerText = this.labels[0];
+            document.getElementById("chart-ranges-details-file-stop").innerText = this.labels[this.numRows-1];
+            document.getElementById("chart-ranges-details-file-duration").innerText = this.getDuration(this.labelsRaw[0], this.labelsRaw[this.numRows-1]);
+
+            document.getElementById("chart-ranges-details-window-start").innerText = this.labels[this.visibleRange.start];
+            document.getElementById("chart-ranges-details-window-stop").innerText = this.labels[this.visibleRange.stop-1];
+            document.getElementById("chart-ranges-details-window-duration").innerText = this.getDuration(this.labelsRaw[this.visibleRange.start], this.labelsRaw[this.visibleRange.stop-1]);
+
+            document.getElementById("chart-ranges-details-selection-start").innerText = this.labels[this.selection.start];
+            document.getElementById("chart-ranges-details-selection-stop").innerText = this.labels[this.selection.stop];
+            document.getElementById("chart-ranges-details-selection-duration").innerText = this.getDuration(this.labelsRaw[this.selection.start], this.labelsRaw[this.selection.stop]);
         }
 
     }
@@ -436,7 +479,8 @@ function parseFile(contents)
     console.log("parsing file");
     global_chart = new Chart(contents);
     global_chart.draw();
-    document.getElementById('chart-container').style.display = "block";
+    document.getElementById('chart-container').style.display = "flex";
+    canvasResize();
 }
 
 function canvasMouseMove(e)
@@ -483,6 +527,12 @@ function canvasMouseWheel(e)
     }
 }
 
+function canvasResize(e)
+{
+    global_chart.updateSizes()
+    global_chart.draw();
+}
+
 function dataseriesConfigOffsetChange(e)
 {
     console.log(e);
@@ -519,6 +569,7 @@ function onLoad()
     document.getElementById('chart-canvas').addEventListener('click', canvasMouseClick);
     document.getElementById('chart-canvas').addEventListener('contextmenu', canvasContextMenu);
     document.getElementById('chart-canvas').addEventListener('wheel', canvasMouseWheel);
+    window.addEventListener('resize', canvasResize);
     document.getElementById("dataseries-config-scale").addEventListener("input", dataseriesConfigScaleChange);
     document.getElementById("dataseries-config-offset").addEventListener("input", dataseriesConfigOffsetChange);
 }
